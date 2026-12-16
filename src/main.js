@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { G } from './state.js';
 import { World } from './world.js';
 import { Effects } from './effects.js';
@@ -157,6 +158,32 @@ class Game {
     if (Q.ao) { const ao = new GTAOPass(this.scene, this.camera, window.innerWidth, window.innerHeight); ao.blendIntensity = 0.8; ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1, scale: 1 }); comp.addPass(ao); }
     if (Q.bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.3, 0.5, 0.92); comp.addPass(this.bloom); }
     comp.addPass(new OutputPass());
+    // Filmisches Color-Grading: S-Kurve, Split-Toning, Vignette, feines Korn
+    this.grade = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uGrain: { value: Q.smaa ? 0.025 : 0.018 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D tDiffuse; uniform float uTime, uNight, uGrain; varying vec2 vUv;
+        float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        void main(){
+          vec3 c = texture2D(tDiffuse, vUv).rgb;
+          float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          // S-Kurve (Kontrast)
+          c = mix(c, c * c * (3.0 - 2.0 * c), 0.28);
+          // Sättigung leicht anheben, Schatten kühl, Lichter warm
+          c = mix(vec3(l), c, 1.03);
+          vec3 shadowT = mix(vec3(0.96, 1.0, 1.06), vec3(0.9, 0.97, 1.12), uNight);
+          vec3 highT = vec3(1.025, 1.0, 0.97);
+          c *= mix(mix(shadowT, highT, smoothstep(0.15, 0.6, l)), vec3(1.0), smoothstep(0.75, 1.0, l));
+          // Vignette
+          vec2 d = vUv - 0.5; float v = smoothstep(0.85, 0.25, length(d * vec2(1.25, 1.0)));
+          c *= mix(0.72, 1.0, v);
+          // Korn
+          c += (hash(vUv * 1000.0 + uTime) - 0.5) * uGrain;
+          gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+        }`,
+    });
+    comp.addPass(this.grade);
     if (Q.smaa) comp.addPass(new SMAAPass(window.innerWidth * r.getPixelRatio(), window.innerHeight * r.getPixelRatio()));
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight; this.camera.updateProjectionMatrix();
@@ -185,17 +212,18 @@ class Game {
     const sunCol = new THREE.Color(0xffffff).lerp(new THREE.Color(0xffa060), golden);
     sun.color.copy(e > -0.05 ? sunCol : new THREE.Color(0x8aa4ff));
     sun.intensity = e > -0.05 ? 0.15 + day * 4.2 : 0.22;
-    this.hemi.intensity = 0.08 + day * 0.14;
-    this.hemi.color.copy(new THREE.Color(0x1a2440).lerp(new THREE.Color(0xbfd4ff), day));
-    this.hemi.groundColor.copy(new THREE.Color(0x0e0d0c).lerp(new THREE.Color(0x4a4638), day));
-    const fogCol = new THREE.Color(0x0a0f1c).lerp(new THREE.Color(0x9fb3c6), day).lerp(new THREE.Color(0xe0a070), golden * 0.5 * day);
+    this.hemi.intensity = 0.6 - day * 0.38;
+    this.hemi.color.copy(new THREE.Color(0x4a5a80).lerp(new THREE.Color(0xbfd4ff), day));
+    this.hemi.groundColor.copy(new THREE.Color(0x1e1c1a).lerp(new THREE.Color(0x4a4638), day));
+    const fogCol = new THREE.Color(0x161a26).lerp(new THREE.Color(0x9fb3c6), day).lerp(new THREE.Color(0xe0a070), golden * 0.5 * day);
     this.scene.fog.color.copy(fogCol);
     this.renderer.toneMappingExposure = lerp(1.0, 0.62, day);
-    this.stars.material.opacity = G.night * 0.9; this.stars.position.copy(this.camera.position);
+    this.stars.material.opacity = G.night * G.night * G.night * 0.35; this.stars.position.copy(this.camera.position);
     this.moon.position.copy(this.camera.position).addScaledVector(this.sunDir.clone().negate(), 3800); this.moon.material.opacity = G.night;
     this.clouds.material.opacity = 0.25 + day * 0.55; this.clouds.material.color.copy(new THREE.Color(0x202530).lerp(new THREE.Color(0xffffff), day).lerp(new THREE.Color(0xffb080), golden * 0.6));
     this.clouds.position.x = this.camera.position.x; this.clouds.position.z = this.camera.position.z;
     this.clouds.material.map.offset.x += 0.00002; this.clouds.material.map.offset.y += 0.00001;
+    if (this.grade) { this.grade.uniforms.uNight.value = G.night; this.grade.uniforms.uTime.value = (this.grade.uniforms.uTime.value + 0.37) % 100; }
     if (this.bloom) { const nn = Math.sqrt(G.night); this.bloom.strength = lerp(0.12, 0.55, nn); this.bloom.threshold = lerp(7, 0.75, nn); this.bloom.radius = lerp(0.2, 0.45, nn); }
     // Reflexionsumgebung gelegentlich neu berechnen
     if (force || Math.abs(G.time - (this.lastEnvT ?? -999)) > 15) {

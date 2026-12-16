@@ -66,12 +66,12 @@ export class World {
     this.std('water_fountain', { color: 0x4a7a90, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.8 });
     const shop = TX.shopfrontTexture();
     this.std('shop', { map: shop.map, emissiveMap: shop.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.4 });
-    this.emissiveMats.push({ m: this.mats.shop, day: 0.05, night: 1.6 });
+    this.emissiveMats.push({ m: this.mats.shop, day: 0.05, night: 0.5 });
     this.glassMats = [];
     for (const st of Object.keys(TX.FACADE_STYLES)) {
       const f = TX.facadeTexture(st);
       const m = this.std('facade_' + st, { map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughnessMap: f.roughnessMap, roughness: 1, metalness: f.style.metal });
-      this.emissiveMats.push({ m, day: 0, night: 1.3 });
+      this.emissiveMats.push({ m, day: 0, night: 0.9 });
       if (st.startsWith('glass')) this.glassMats.push(m);
       const wall = f.style.wall === 'brick' ? '#9a5a44' : f.style.wall;
       const lc = new THREE.Color(wall); if (!st.startsWith('glass')) lc.lerp(new THREE.Color(0xe8e4dc), 0.25);
@@ -683,6 +683,18 @@ export class World {
     });
     poles.castShadow = true; heads.castShadow = false;
     this.group.add(poles, heads);
+    // Lichtkegel auf dem Boden (additiv, nachts eingeblendet)
+    const pc = document.createElement('canvas'); pc.width = pc.height = 128; const pctx = pc.getContext('2d');
+    const gr = pctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,200,130,1)'); gr.addColorStop(0.25, 'rgba(255,180,110,0.55)'); gr.addColorStop(0.6, 'rgba(255,160,90,0.15)'); gr.addColorStop(1, 'rgba(255,150,80,0)');
+    pctx.fillStyle = gr; pctx.fillRect(0, 0, 128, 128);
+    const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace;
+    const pm = this.poolMat = new THREE.MeshBasicMaterial({ map: pt, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: true, polygonOffset: true, polygonOffsetFactor: -4 });
+    const pg = new THREE.PlaneGeometry(20, 20); pg.rotateX(-Math.PI / 2);
+    const pools = new THREE.InstancedMesh(pg, pm, this.lamps.length);
+    this.lamps.forEach((l, i) => { m4.makeTranslation(l.x, CURB + 0.04, l.z); pools.setMatrixAt(i, m4); });
+    pools.renderOrder = 2; pools.frustumCulled = false; this.lightPools = pools;
+    this.group.add(pools);
   }
 
   buildTrafficLights() {
@@ -798,6 +810,7 @@ export class World {
   update(dt, nightFactor) {
     this.trafficPhase += dt;
     for (const e of this.emissiveMats) e.m.emissiveIntensity = e.day + (e.night - e.day) * nightFactor;
+    if (this.poolMat) { this.poolMat.opacity = Math.max(0, nightFactor - 0.25) * 0.5; this.lightPools.visible = this.poolMat.opacity > 0.01; }
     for (const ax of ['X', 'Z']) {
       const s = this.lightState(ax);
       this.mats['tlRed' + ax].emissiveIntensity = s === 'red' ? 4 : s === 'yellow' ? 2 : 0;

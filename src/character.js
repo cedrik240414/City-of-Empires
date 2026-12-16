@@ -463,7 +463,7 @@ export class Character {
     const move = clamp(sp / 1.2, 0, 1);
     const thighA = lerp(0.42, 0.75, run) + sprint * 0.2;
     const kneeA = lerp(0.65, 1.35, run) + sprint * 0.2;
-    const armA = lerp(0.35, 0.85, run) + sprint * 0.2;
+    const armA = lerp(0.28, 0.75, run * run) + sprint * 0.25;
     const breathe = Math.sin(this.time * 1.7) * 0.012;
 
     // Becken
@@ -498,7 +498,7 @@ export class Character {
       const p = ph + (A.side > 0 ? Math.PI : 0);
       const swing = -Math.sin(p) * armA * move;
       A.sh.rotation.set(-swing * -1 + breathe, 0, A.side * (0.09 + run * 0.05));
-      A.elbow.rotation.set(-(0.15 + run * 1.1 + move * 0.15) - Math.max(0, Math.sin(p)) * 0.3 * run, 0, 0);
+      A.elbow.rotation.set(-(0.12 + move * 0.12 + run * run * 1.05) - Math.max(0, Math.sin(p)) * 0.3 * run, 0, 0);
       A.hand.rotation.set(0, 0, 0);
       A.sh.quaternion.setFromEuler(A.sh.rotation); A.elbow.quaternion.setFromEuler(A.elbow.rotation);
     }

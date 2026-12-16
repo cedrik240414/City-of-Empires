@@ -1,0 +1,17 @@
+{
+  "name": "city-of-empires",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "City of Empires – ein Open-World-Actionspiel im Browser (Three.js)",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --serve"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

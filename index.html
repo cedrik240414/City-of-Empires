@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>City of Empires</title>
+<style>
+  :root { --hud-font: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: var(--hud-font); color: #fff; user-select: none; }
+  #app canvas { display: block; }
+  .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; z-index: 20; }
+  #loading { display: flex; background: radial-gradient(ellipse at center, #1a2230 0%, #05070a 70%); }
+  #loading h1, #start h1 { font-size: clamp(42px, 8vw, 110px); letter-spacing: 0.08em; margin: 0; font-weight: 900; font-style: italic;
+    background: linear-gradient(180deg, #ffe9a8 0%, #ffb340 45%, #d8641a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 6px 30px rgba(255,140,40,0.25); }
+  .sub { letter-spacing: 0.5em; color: #9fb3c8; font-size: 14px; margin-top: 6px; text-transform: uppercase; }
+  #loadtext { margin-top: 40px; color: #ccc; font-size: 15px; }
+  .spinner { width: 46px; height: 46px; border: 4px solid rgba(255,255,255,0.15); border-top-color: #ffb340; border-radius: 50%; animation: spin 1s linear infinite; margin-top: 20px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #start { background: linear-gradient(180deg, rgba(5,8,14,0.55), rgba(5,8,14,0.9)); }
+  .btn { margin-top: 30px; padding: 16px 60px; font-size: 22px; font-weight: 800; letter-spacing: 0.15em; background: linear-gradient(180deg, #ffb340, #e06a12); color: #111; border: 0; border-radius: 4px; cursor: pointer; box-shadow: 0 8px 30px rgba(255,120,20,0.35); }
+  .btn:hover { filter: brightness(1.12); }
+  .btn.small { padding: 10px 26px; font-size: 15px; margin: 6px; }
+  .controls { display: grid; grid-template-columns: repeat(3, minmax(200px, 1fr)); gap: 6px 30px; margin-top: 34px; font-size: 13px; color: #d5dde6; max-width: 900px; }
+  .controls b { display: inline-block; min-width: 92px; color: #ffcf6a; }
+  .controls h3 { grid-column: span 1; margin: 6px 0 2px; color: #fff; font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; }
+  .disclaimer { margin-top: 26px; color: #7d8a99; font-size: 12px; max-width: 700px; text-align: center; }
+  #pause { background: rgba(4,6,10,0.78); backdrop-filter: blur(6px); }
+  .panel { background: rgba(14,18,26,0.92); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 28px 36px; min-width: 420px; }
+  .panel h2 { margin: 0 0 18px; letter-spacing: 0.2em; color: #ffcf6a; }
+  .row { display: flex; align-items: center; justify-content: space-between; margin: 10px 0; gap: 20px; font-size: 14px; }
+  .row select, .row input[type=range] { width: 180px; }
+  select { background: #222; color: #fff; border: 1px solid #444; padding: 4px; }
+  #qnote { display: none; color: #ffcf6a; font-size: 12px; }
+  #hud { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  #topright { position: absolute; top: 22px; right: 30px; text-align: right; text-shadow: 0 2px 4px rgba(0,0,0,0.9); }
+  #clock { font-size: 20px; font-weight: 700; opacity: 0.9; }
+  #money { font-size: 30px; font-weight: 800; color: #9cf29a; letter-spacing: 0.03em; }
+  #stars { font-size: 30px; letter-spacing: 2px; margin-top: 2px; }
+  .star { color: rgba(255,255,255,0.18); -webkit-text-stroke: 1px rgba(0,0,0,0.5); }
+  .star.on { color: #ffffff; text-shadow: 0 0 6px rgba(255,255,255,0.6); }
+  .star.dim { color: rgba(255,255,255,0.45); }
+  #weapon { margin-top: 10px; background: rgba(0,0,0,0.35); padding: 8px 14px; border-radius: 4px; display: inline-block; min-width: 200px; }
+  #wname { font-size: 14px; font-weight: 700; letter-spacing: 0.05em; color: #e8e8e8; }
+  #wammo { font-size: 22px; font-weight: 800; }
+  #mapwrap { position: absolute; left: 28px; bottom: 26px; }
+  #minimap { width: 230px; height: 230px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(0,0,0,0.6), 0 6px 20px rgba(0,0,0,0.6); background: #000; }
+  .bars { display: flex; gap: 6px; margin-top: 8px; width: 230px; }
+  .bar { flex: 1; height: 9px; background: rgba(0,0,0,0.55); border-radius: 2px; overflow: hidden; }
+  .bar div { height: 100%; transition: width 0.25s; }
+  #hp { background: #4cc552; } #ar { background: #4a90e2; }
+  #notes { position: absolute; top: 24px; left: 28px; display: flex; flex-direction: column; gap: 8px; max-width: 460px; }
+  .note { background: rgba(0,0,0,0.7); padding: 10px 16px; border-left: 3px solid #ffcf6a; font-size: 15px; animation: slidein 0.3s ease-out; transition: opacity 0.5s, transform 0.5s; }
+  .note.money { border-left-color: #9cf29a; color: #9cf29a; font-weight: 700; }
+  .note.out { opacity: 0; transform: translateX(-20px); }
+  @keyframes slidein { from { opacity: 0; transform: translateX(-20px); } }
+  #big { position: absolute; top: 34%; width: 100%; text-align: center; opacity: 0; transition: opacity 0.6s; }
+  #big.show { opacity: 1; }
+  #big .t { font-size: clamp(40px, 7vw, 92px); font-weight: 900; font-style: italic; letter-spacing: 0.05em; text-shadow: 0 4px 0 #000, 0 0 40px rgba(0,0,0,0.8); }
+  #big .s { font-size: 22px; margin-top: 8px; text-shadow: 0 2px 4px #000; }
+  #subtitle { position: absolute; bottom: 120px; width: 100%; text-align: center; font-size: 19px; opacity: 0; transition: opacity 0.4s; padding: 0 20%; text-shadow: 0 2px 4px #000, 0 0 10px #000; }
+  #subtitle.show { opacity: 1; }
+  #objective { position: absolute; bottom: 78px; width: 100%; text-align: center; font-size: 18px; color: #ffd23a; text-shadow: 0 2px 4px #000; display: none; font-weight: 600; }
+  #timer { position: absolute; top: 140px; right: 30px; font-size: 34px; font-weight: 800; display: none; text-shadow: 0 2px 4px #000; }
+  #prompt { position: absolute; top: 58%; width: 100%; text-align: center; font-size: 16px; display: none; }
+  #prompt { background: none; } #prompt::before { content: ''; }
+  #veh { position: absolute; right: 30px; bottom: 30px; text-align: right; display: none; text-shadow: 0 2px 4px #000; }
+  #vspeed { font-size: 54px; font-weight: 900; font-style: italic; line-height: 1; }
+  #vspeed::after { content: ' km/h'; font-size: 16px; font-style: normal; opacity: 0.8; }
+  #vname { font-size: 14px; opacity: 0.85; letter-spacing: 0.08em; text-transform: uppercase; }
+  #valt { font-size: 13px; opacity: 0.8; }
+  #vbar { width: 180px; height: 6px; background: rgba(0,0,0,0.6); margin: 6px 0 0 auto; } #vhp { height: 100%; background: #e0a040; }
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; transition: opacity 0.15s; --gap: 6px; }
+  #crosshair i { position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
+  #crosshair i:nth-child(1) { width: 2px; height: 8px; left: -1px; top: calc(-8px - var(--gap)); }
+  #crosshair i:nth-child(2) { width: 2px; height: 8px; left: -1px; top: var(--gap); }
+  #crosshair i:nth-child(3) { width: 8px; height: 2px; top: -1px; left: calc(-8px - var(--gap)); }
+  #crosshair i:nth-child(4) { width: 8px; height: 2px; top: -1px; left: var(--gap); }
+  #crosshair i:nth-child(5) { width: 2px; height: 2px; left: -1px; top: -1px; }
+  #scope { display: none; position: absolute; inset: 0; background: radial-gradient(circle at center, transparent 0, transparent 32vh, #000 32.3vh); }
+  #scope::before, #scope::after { content: ''; position: absolute; background: rgba(0,0,0,0.85); }
+  #scope::before { left: 50%; top: 18vh; bottom: 18vh; width: 1px; } #scope::after { top: 50%; left: calc(50% - 32vh); right: calc(50% - 32vh); height: 1px; }
+  #vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(160,0,0,0.85) 100%); opacity: 0; }
+  #fps { position: absolute; left: 6px; top: 4px; font-size: 11px; opacity: 0.5; }
+  #bigmapwrap { position: fixed; inset: 40px; display: none; align-items: center; justify-content: center; z-index: 15; pointer-events: none; }
+  #bigmap { width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 0 0 3px #000, 0 20px 60px rgba(0,0,0,0.8); }
+  #shop { background: rgba(4,6,10,0.75); }
+  #shoplist { max-height: 60vh; overflow-y: auto; }
+  .shoprow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .shoprow .sn { flex: 1; font-weight: 700; } .sd { font-weight: 400; font-size: 12px; color: #9aa; }
+  .shoprow button { background: #2a2f3a; color: #fff; border: 1px solid #444; padding: 8px 12px; cursor: pointer; border-radius: 3px; min-width: 120px; }
+  .shoprow button:hover:not(:disabled) { background: #3a6a3a; }
+  .shoprow button:disabled { opacity: 0.4; cursor: default; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="loading" class="overlay">
+  <h1>CITY OF EMPIRES</h1><div class="sub">Port Imperia</div>
+  <div class="spinner"></div><div id="loadtext">Lade …</div>
+</div>
+
+<div id="start" class="overlay">
+  <h1>CITY OF EMPIRES</h1><div class="sub">Port Imperia</div>
+  <button id="play" class="btn">SPIELEN</button>
+  <div class="controls">
+    <div><h3>Zu Fuß</h3>
+      <div><b>W A S D</b> Laufen</div><div><b>Shift</b> Sprinten</div><div><b>Alt / Strg</b> Gehen</div><div><b>Leertaste</b> Springen</div><div><b>C</b> Ducken</div><div><b>F</b> Ein-/Aussteigen</div></div>
+    <div><h3>Kampf</h3>
+      <div><b>Rechtsklick</b> Zielen</div><div><b>Linksklick</b> Schießen</div><div><b>R</b> Nachladen</div><div><b>1–8 / Mausrad</b> Waffe</div><div><b>Q</b> Vorherige Waffe</div><div><b>V</b> Kameraabstand</div></div>
+    <div><h3>Fahrzeuge</h3>
+      <div><b>W / S</b> Gas / Bremse</div><div><b>A / D</b> Lenken</div><div><b>Leertaste</b> Handbremse</div><div><b>H</b> Hupe</div><div><b>N</b> Sirene (Polizei)</div><div><b>M</b> Karte · <b>Esc</b> Pause</div></div>
+  </div>
+  <div class="disclaimer">Ein eigenständiges Open-World-Spiel. Alle Orte, Figuren, Fahrzeuge und Marken sind frei erfunden. Gelbe Marker starten Missionen, der grüne Marker ist der Waffenladen.</div>
+</div>
+
+<div id="pause" class="overlay">
+  <div class="panel">
+    <h2>PAUSE</h2>
+    <div class="row">Grafikqualität <select id="q"><option value="low">Niedrig</option><option value="medium">Mittel</option><option value="high">Hoch</option><option value="ultra">Ultra</option></select></div>
+    <div id="qnote">Neu laden, um die Qualität zu übernehmen. <button class="btn small" id="reload">Neu laden</button></div>
+    <div class="row">Lautstärke <input type="range" id="vol" min="0" max="1" step="0.05"></div>
+    <div class="row">Mausempfindlichkeit <input type="range" id="sens" min="0.3" max="3" step="0.1"></div>
+    <div class="row">Maus Y invertieren <input type="checkbox" id="inv"></div>
+    <div class="row">Tageslänge <select id="ts"><option value="0.5">48 Minuten</option><option value="1">24 Minuten</option><option value="2">12 Minuten</option><option value="6">4 Minuten</option><option value="0">Zeit anhalten</option></select></div>
+    <div class="row"><span>Uhrzeit +3 Std.</span><button class="btn small" id="settime">Vorspulen</button></div>
+    <div style="text-align:center;margin-top:16px"><button id="resume" class="btn">WEITER</button></div>
+  </div>
+</div>
+
+<div id="shop" class="overlay">
+  <div class="panel" style="min-width:620px">
+    <h2>WAFFEN &amp; MUNITION <span id="shopmoney" style="float:right;color:#9cf29a"></span></h2>
+    <div id="shoplist"></div>
+    <div style="text-align:center;margin-top:16px"><button id="shopclose" class="btn small">Verlassen</button></div>
+  </div>
+</div>
+
+<div id="bigmapwrap"><canvas id="bigmap" width="1440" height="1120"></canvas></div>
+
+<div id="hud">
+  <div id="vignette"></div>
+  <div id="scope"></div>
+  <div id="crosshair"><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="topright">
+    <div id="clock">09:00</div>
+    <div id="money">$0</div>
+    <div id="stars"></div>
+    <div id="weapon"><div id="wname"></div><div id="wammo"></div></div>
+  </div>
+  <div id="timer"></div>
+  <div id="notes"></div>
+  <div id="big"></div>
+  <div id="subtitle"></div>
+  <div id="objective"></div>
+  <div id="prompt"></div>
+  <div id="mapwrap"><canvas id="minimap" width="230" height="230"></canvas>
+    <div class="bars"><div class="bar"><div id="hp"></div></div><div class="bar"><div id="ar"></div></div></div></div>
+  <div id="veh"><div id="vname"></div><div id="vspeed">0</div><div id="valt"></div><div id="vbar"><div id="vhp"></div></div></div>
+  <div id="fps"></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

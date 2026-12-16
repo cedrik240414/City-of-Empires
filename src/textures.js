@@ -309,9 +309,9 @@ export function waterNormalTexture() {
 // ---------- Fassaden ----------
 // Jede Fassaden-Kachel deckt 4 Fensterachsen x 4 Geschosse ab (tileW x tileH Meter)
 export const FACADE_STYLES = {
-  glass:     { wall: '#2b3a48', frame: '#1b2329', win: ['#3d5a78', '#6f8fae', '#28415b'], cols: 4, rows: 4, tileW: 12, tileH: 14, mullion: 3, winW: 0.96, winH: 0.9, metal: 0.6 },
+  glass:     { wall: '#2b3a48', frame: '#1b2329', win: ['#3e4d5a', '#8494a2', '#26313b'], cols: 4, rows: 4, tileW: 12, tileH: 14, mullion: 3, winW: 0.96, winH: 0.9, metal: 0.75 },
   glassGold: { wall: '#4a3b22', frame: '#2a2216', win: ['#8a6d3f', '#c09a5b', '#5c4628'], cols: 4, rows: 4, tileW: 12, tileH: 14, mullion: 3, winW: 0.96, winH: 0.88, metal: 0.7 },
-  glassGreen:{ wall: '#20352f', frame: '#14201c', win: ['#2f5a50', '#5f8f84', '#1f3d36'], cols: 4, rows: 4, tileW: 12, tileH: 14, mullion: 3, winW: 0.96, winH: 0.9, metal: 0.6 },
+  glassGreen:{ wall: '#20352f', frame: '#14201c', win: ['#3a5550', '#7d9893', '#24372f'], cols: 4, rows: 4, tileW: 12, tileH: 14, mullion: 3, winW: 0.96, winH: 0.9, metal: 0.75 },
   office:    { wall: '#b9b4a8', frame: '#55585a', win: ['#2e3d4c', '#475d72', '#1f2a35'], cols: 4, rows: 4, tileW: 12, tileH: 14, mullion: 4, winW: 0.6, winH: 0.6, metal: 0.2 },
   officeDark:{ wall: '#5f5d5a', frame: '#2c2c2c', win: ['#253543', '#3b5266', '#1a242e'], cols: 4, rows: 4, tileW: 12, tileH: 14, mullion: 4, winW: 0.7, winH: 0.65, metal: 0.2 },
   apartment: { wall: '#c8b79c', frame: '#eeeeea', win: ['#2b3540', '#45525e', '#1f262d'], cols: 4, rows: 4, tileW: 14, tileH: 12, mullion: 5, winW: 0.45, winH: 0.55, metal: 0.05, balcony: true },
@@ -346,18 +346,19 @@ export function facadeTexture(styleName) {
       ctx.fillStyle = s.frame; ctx.fillRect(x - s.mullion, y - s.mullion, ww + s.mullion * 2, wh + s.mullion * 2);
       // Glas mit Himmelsreflexion
       const g = ctx.createLinearGradient(x, y, x + ww * 0.6, y + wh);
-      g.addColorStop(0, s.win[1]); g.addColorStop(0.5, s.win[0]); g.addColorStop(1, s.win[2]);
+      const gl = s.winW > 0.9;
+      if (gl) { g.addColorStop(0, s.win[0]); g.addColorStop(1, s.win[2]); } else { g.addColorStop(0, s.win[1]); g.addColorStop(0.5, s.win[0]); g.addColorStop(1, s.win[2]); }
       ctx.fillStyle = g; ctx.fillRect(x, y, ww, wh);
       // Vorhänge / Innenleben
       const k = r();
-      if (k < 0.3) { ctx.fillStyle = `rgba(${200 + r() * 55},${190 + r() * 50},${160 + r() * 50},0.35)`; ctx.fillRect(x, y, ww * (0.3 + r() * 0.4), wh); }
+      if (k < 0.3) { ctx.fillStyle = `rgba(${200 + r() * 55},${190 + r() * 50},${160 + r() * 50},${gl ? 0.08 : 0.35})`; ctx.fillRect(x, y, ww * (0.3 + r() * 0.4), wh); }
       else if (k < 0.5) { ctx.fillStyle = 'rgba(230,230,225,0.25)'; for (let b = 0; b < wh * 0.6; b += 4) ctx.fillRect(x, y + b, ww, 2); }
       // Sprossen
       ctx.fillStyle = s.frame;
       if (s.winW < 0.9) { ctx.fillRect(x + ww / 2 - 1.5, y, 3, wh); }
       else { ctx.fillRect(x, y + wh / 2 - 1, ww, 2); }
       // Glanzlicht
-      ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + ww * 0.4, y); ctx.lineTo(x, y + wh * 0.6); ctx.fill();
+      if (!gl) ctx.fillStyle = 'rgba(255,255,255,0.08)'; else ctx.fillStyle = 'rgba(255,255,255,0)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + ww * 0.4, y); ctx.lineTo(x, y + wh * 0.6); ctx.fill();
       rctx.fillStyle = '#141414'; rctx.fillRect(x, y, ww, wh);
       // Nacht-Beleuchtung
       if (r() < 0.42) {
@@ -383,34 +384,51 @@ export function facadeTexture(styleName) {
 
 export function shopfrontTexture() {
   return cached('shop', () => {
-    const W = 1024, H = 256; const c = canvas(W, H), e = canvas(W, H);
+    const N = 8, W = 2048, H = 256; const c = canvas(W, H), e = canvas(W, H);
     const ctx = c.getContext('2d'), ectx = e.getContext('2d');
     const r = mulberry32(50);
     ectx.fillStyle = '#000'; ectx.fillRect(0, 0, W, H);
-    const colors = ['#b3262e', '#1f5f9e', '#2d7a3e', '#d18b1f', '#6b2d82', '#222', '#c4462b', '#0f7c7c'];
-    const names = ['CAFÉ', 'MARKT', 'BAR', 'PIZZA', 'MODE', 'APOTHEKE', 'BANK', 'KIOSK', 'SUSHI', 'BÄCKER', 'TECH', 'HOTEL', 'BURGER', 'FRISEUR', 'DINER', 'SPORT'];
-    for (let i = 0; i < 4; i++) {
-      const x = i * W / 4, w = W / 4; const col = colors[Math.floor(r() * colors.length)];
-      ctx.fillStyle = '#3a3836'; ctx.fillRect(x, 0, w, H);
-      // Schild
-      ctx.fillStyle = col; ctx.fillRect(x + 6, 10, w - 12, 46);
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 30px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const name = names[Math.floor(r() * names.length)]; ctx.fillText(name, x + w / 2, 34);
-      ectx.fillStyle = col; ectx.fillRect(x + 6, 10, w - 12, 46); ectx.fillStyle = '#fff'; ectx.font = 'bold 30px Arial'; ectx.textAlign = 'center'; ectx.textBaseline = 'middle'; ectx.fillText(name, x + w / 2, 34);
-      // Schaufenster
-      const g = ctx.createLinearGradient(x, 70, x + w, H); g.addColorStop(0, '#5d7387'); g.addColorStop(0.5, '#2a3642'); g.addColorStop(1, '#4b5f70');
-      ctx.fillStyle = g; ctx.fillRect(x + 10, 70, w - 20, H - 80);
-      // Waren / Innenraum
-      for (let k = 0; k < 7; k++) { ctx.fillStyle = `hsla(${r() * 360},50%,55%,0.5)`; ctx.fillRect(x + 20 + r() * (w - 60), 120 + r() * 80, 10 + r() * 25, 15 + r() * 40); }
-      ctx.fillStyle = '#222'; ctx.fillRect(x + w / 2 - 2, 70, 4, H - 80);
-      ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.beginPath(); ctx.moveTo(x + 10, 70); ctx.lineTo(x + 80, 70); ctx.lineTo(x + 10, 200); ctx.fill();
-      const eg = ectx.createLinearGradient(0, 70, 0, H); eg.addColorStop(0, '#ffdca0'); eg.addColorStop(1, '#7a5a30');
-      ectx.fillStyle = eg; ectx.fillRect(x + 10, 70, w - 20, H - 80);
-      ectx.fillStyle = '#000'; ectx.fillRect(x + w / 2 - 2, 70, 4, H - 80);
-      // Markise
-      ctx.fillStyle = col; for (let s = 0; s < w - 12; s += 20) { ctx.fillStyle = (s / 20) % 2 ? col : '#eee'; ctx.fillRect(x + 6 + s, 58, 20, 10); }
+    const colors = ['#9e2229', '#1f4f86', '#2d6a3e', '#b8781a', '#1b1b1b', '#7a5236', '#0f6a6a', '#4a4a52'];
+    const names = ['CAFÉ ROMA', 'MARKT', 'BAR 21', 'PIZZERIA', 'MODE', 'APOTHEKE', 'BANK', 'KIOSK', 'SUSHI', 'BÄCKEREI', 'TECHNIK', 'HOTEL', 'BURGER', 'FRISEUR', 'DINER', 'SPORT'];
+    const shuffle = (arr) => { const o = arr.slice(); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; };
+    const cols = shuffle(colors), nms = shuffle(names);
+    const frames = ['#1c1c1c', '#8a8d90', '#3b2a1c', '#2a2f36'];
+    for (let i = 0; i < N; i++) {
+      const x = i * W / N, w = W / N; const col = cols[i % cols.length]; const name = nms[i];
+      const fr = frames[Math.floor(r() * frames.length)];
+      // Mauerwerk / Pfeiler
+      ctx.fillStyle = '#8f877b'; ctx.fillRect(x, 0, w, H);
+      ctx.fillStyle = '#7d7569'; ctx.fillRect(x, 0, 14, H); ctx.fillRect(x + w - 14, 0, 14, H);
+      ctx.fillStyle = '#5d574f'; ctx.fillRect(x, H - 14, w, 14);
+      // Schildband
+      const darkSign = r() < 0.5;
+      ctx.fillStyle = darkSign ? '#151515' : col; ctx.fillRect(x + 18, 12, w - 36, 44);
+      ctx.fillStyle = darkSign ? col : '#ffffff'; if (darkSign && col === '#1b1b1b') ctx.fillStyle = '#e8d8a0';
+      ctx.font = 'bold 26px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(name, x + w / 2, 35);
+      ectx.fillStyle = ctx.fillStyle; ectx.font = 'bold 26px Arial'; ectx.textAlign = 'center'; ectx.textBaseline = 'middle'; ectx.fillText(name, x + w / 2, 35);
+      // Schaufenster: Innenraum
+      const wx = x + 22, wy = 72, ww = w - 44, wh = H - 90;
+      const back = `hsl(${r() * 50 + 20},${15 + r() * 20}%,${55 + r() * 20}%)`;
+      ctx.fillStyle = back; ctx.fillRect(wx, wy, ww, wh);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(wx, wy + wh * 0.75, ww, wh * 0.25); // Boden
+      for (let k = 0; k < 3; k++) { const sy = wy + 30 + k * 34; ctx.fillStyle = 'rgba(60,50,40,0.7)'; ctx.fillRect(wx + 6, sy, ww - 12, 4); for (let q = 0; q < 8; q++) { ctx.fillStyle = `hsl(${r() * 360},${40 + r() * 40}%,${35 + r() * 35}%)`; const pw = 6 + r() * 12; ctx.fillRect(wx + 10 + r() * (ww - 30), sy - 8 - r() * 14, pw, 8 + r() * 14); } }
+      // Spiegelung auf Glas
+      const g = ctx.createLinearGradient(wx, wy, wx + ww, wy + wh); g.addColorStop(0, 'rgba(170,190,210,0.45)'); g.addColorStop(0.45, 'rgba(40,50,60,0.25)'); g.addColorStop(1, 'rgba(120,140,160,0.35)');
+      ctx.fillStyle = g; ctx.fillRect(wx, wy, ww, wh);
+      // Tür
+      const dx = wx + ww * (r() < 0.5 ? 0.12 : 0.62), dw = ww * 0.26;
+      ctx.fillStyle = 'rgba(20,24,28,0.75)'; ctx.fillRect(dx, wy + 6, dw, wh - 6);
+      ctx.fillStyle = '#c8c8c8'; ctx.fillRect(dx + dw - 10, wy + wh * 0.5, 3, 28);
+      // Rahmen
+      ctx.strokeStyle = fr; ctx.lineWidth = 6; ctx.strokeRect(wx, wy, ww, wh); ctx.lineWidth = 4; ctx.strokeRect(dx, wy + 4, dw, wh - 4);
+      // Nachts: warmes Innenlicht
+      const eg = ectx.createLinearGradient(0, wy, 0, wy + wh); eg.addColorStop(0, '#ffe2b0'); eg.addColorStop(1, '#6a4a28');
+      ectx.fillStyle = eg; ectx.fillRect(wx + 3, wy + 3, ww - 6, wh - 6); ectx.fillStyle = '#000'; ectx.fillRect(dx, wy + 6, dw, wh - 6);
+      // Markise (nicht überall)
+      if (r() < 0.5) { for (let s2 = 0; s2 < w - 36; s2 += 18) { ctx.fillStyle = (s2 / 18) % 2 ? col : '#e8e4da'; ctx.fillRect(x + 18 + s2, 58, 18, 10); } }
     }
-    noise(ctx, W, H, 12, 51);
+    noise(ctx, W, H, 10, 51);
+    blotches(ctx, W, H, 40, 'rgba(40,35,30,A)', 10, 50, 52, 0.08);
     return { map: tex(c), emissiveMap: tex(e) };
   });
 }

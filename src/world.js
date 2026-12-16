@@ -67,10 +67,15 @@ export class World {
     const shop = TX.shopfrontTexture();
     this.std('shop', { map: shop.map, emissiveMap: shop.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.4 });
     this.emissiveMats.push({ m: this.mats.shop, day: 0.05, night: 1.6 });
+    this.glassMats = [];
     for (const st of Object.keys(TX.FACADE_STYLES)) {
       const f = TX.facadeTexture(st);
       const m = this.std('facade_' + st, { map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughnessMap: f.roughnessMap, roughness: 1, metalness: f.style.metal });
       this.emissiveMats.push({ m, day: 0, night: 1.3 });
+      if (st.startsWith('glass')) this.glassMats.push(m);
+      const wall = f.style.wall === 'brick' ? '#9a5a44' : f.style.wall;
+      const lc = new THREE.Color(wall); if (!st.startsWith('glass')) lc.lerp(new THREE.Color(0xe8e4dc), 0.25);
+      this.std('ledge_' + st, { color: st.startsWith('glass') ? 0x2a3138 : lc, roughness: st.startsWith('glass') ? 0.35 : 0.85, metalness: st.startsWith('glass') ? 0.7 : 0 });
     }
     // Ampeln
     for (const ax of ['X', 'Z']) {
@@ -185,13 +190,14 @@ export class World {
     const S = TX.FACADE_STYLES[style];
     const shopH = opts.noShop ? 0 : 4.5;
     if (shopH) {
-      gb.box(x, y0, z, w, shopH, d, { sides: 'shop', top: null, uvTile: [36, shopH] });
+      gb.box(x, y0, z, w, shopH, d, { sides: 'shop', top: null, uvTile: [72, shopH] });
       // Vordach
       gb.box(x, y0 + shopH - 0.2, z, w + 1.6, 0.25, d + 1.6, { sides: 'concreteDark', top: 'concreteDark', uvTile: [4, 4] });
     }
     // Fassade
     const fh = h - shopH;
     gb.box(x, y0 + shopH, z, w, fh, d, { sides: 'facade_' + style, top: 'roof', uvTile: [S.tileW, S.tileH], topTile: [10, 10] });
+    this.relief(gb, x, y0 + shopH, z, w, fh, d, style);
     // Gesims
     gb.box(x, y0 + h, z, w + 0.6, 0.6, d + 0.6, { sides: 'concreteDark', top: 'roof', uvTile: [4, 4] });
     this.col.addBox(x - w / 2 - 0.3, z - d / 2 - 0.3, x + w / 2 + 0.3, z + d / 2 + 0.3, h + 0.6 + y0);
@@ -221,6 +227,33 @@ export class World {
     return top;
   }
 
+  // Plastische Fassade: Geschossbänder, Lisenen, Glas-Lamellen (wirft echte Schatten)
+  relief(gb, x, y0, z, w, h, d, style) {
+    const S = TX.FACADE_STYLES[style]; if (!S || S.rows === 1) return;
+    const cw = S.tileW / S.cols, ch = S.tileH / S.rows; const m = 'ledge_' + style;
+    const glass = style.startsWith('glass');
+    const floors = Math.floor(h / ch);
+    if (glass) {
+      // vertikale Aluminium-Lamellen an jeder Fensterachse
+      const fd = 0.32, ft = 0.16;
+      for (let k = 1; k * cw < w - 0.5; k++) { gb.box(x - w / 2 + k * cw, y0, z + d / 2 + fd / 2, ft, h, fd, { sides: m, top: m }); gb.box(x + w / 2 - k * cw, y0, z - d / 2 - fd / 2, ft, h, fd, { sides: m, top: m }); }
+      for (let k = 1; k * cw < d - 0.5; k++) { gb.box(x + w / 2 + fd / 2, y0, z + d / 2 - k * cw, fd, h, ft, { sides: m, top: m }); gb.box(x - w / 2 - fd / 2, y0, z - d / 2 + k * cw, fd, h, ft, { sides: m, top: m }); }
+      // feine Geschoss-Kanten alle 2 Etagen
+      for (let j = 2; j < floors; j += 2) gb.box(x, y0 + j * ch - 0.12, z, w + 0.2, 0.12, d + 0.2, { sides: m, top: m });
+    } else {
+      const office = style.startsWith('office');
+      const dd = office ? 0.38 : 0.2, hh = office ? 0.35 : 0.22;
+      for (let j = 1; j < floors; j++) gb.box(x, y0 + j * ch - hh * 0.5, z, w + dd * 2, hh, d + dd * 2, { sides: m, top: m, uvTile: [4, 4] });
+      if (office) { // Lisenen jede zweite Achse
+        const fd = 0.3, ft = 0.45;
+        for (let k = 2; k * cw < w - 1; k += 2) { gb.box(x - w / 2 + k * cw, y0, z + d / 2 + fd / 2, ft, h, fd, { sides: m, top: m }); gb.box(x + w / 2 - k * cw, y0, z - d / 2 - fd / 2, ft, h, fd, { sides: m, top: m }); }
+        for (let k = 2; k * cw < d - 1; k += 2) { gb.box(x + w / 2 + fd / 2, y0, z + d / 2 - k * cw, fd, h, ft, { sides: m, top: m }); gb.box(x - w / 2 - fd / 2, y0, z - d / 2 + k * cw, fd, h, ft, { sides: m, top: m }); }
+      }
+      // Eckpfeiler
+      for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) gb.box(x + sx * (w / 2 - 0.2), y0, z + sz * (d / 2 - 0.2), 0.8, h, 0.8, { sides: m, top: m, uvTile: [4, 4] });
+    }
+  }
+
   // Hochhaus mit Rücksprüngen
   tower(gb, x, z, w, d, h, style, helipad) {
     const r = this.r;
@@ -238,6 +271,7 @@ export class World {
       cw *= 0.72 + r() * 0.12; cd *= 0.72 + r() * 0.12;
       const S = TX.FACADE_STYLES[style];
       gb.box(x, top, z, cw, hs[t], cd, { sides: 'facade_' + style, top: 'roof', uvTile: [S.tileW, S.tileH], topTile: [10, 10] });
+      this.relief(gb, x, top, z, cw, hs[t], cd, style);
       top += hs[t];
       gb.box(x, top, z, cw + 0.6, 0.8, cd + 0.6, { sides: 'concreteDark', top: 'roof', uvTile: [4, 4] });
       top += 0.8;

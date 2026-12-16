@@ -167,7 +167,7 @@ class Game {
   updateSky(force) {
     const t = G.time / 1440;
     const ang = (t - 0.25) * Math.PI * 2; // 6:00 Aufgang, 18:00 Untergang
-    const elev = Math.sin(ang) * 1.15; const az = ang * 0.9 + 0.6;
+    const elev = Math.sin(ang) * 0.88; const az = ang * 0.9 + 0.6;
     this.sunDir.set(Math.cos(az) * Math.cos(Math.asin(clamp(elev, -1, 1))), clamp(elev, -1, 1), Math.sin(az) * Math.cos(Math.asin(clamp(elev, -1, 1)))).normalize();
     const e = this.sunDir.y;
     const day = smoothstep(-0.08, 0.2, e);
@@ -184,13 +184,13 @@ class Game {
     sun.target.position.set(tx, 0, tz); sun.position.set(tx, 0, tz).addScaledVector(lightDir, 400);
     const sunCol = new THREE.Color(0xffffff).lerp(new THREE.Color(0xffa060), golden);
     sun.color.copy(e > -0.05 ? sunCol : new THREE.Color(0x8aa4ff));
-    sun.intensity = e > -0.05 ? 0.15 + day * 2.4 : 0.22;
-    this.hemi.intensity = 0.1 + day * 0.4;
+    sun.intensity = e > -0.05 ? 0.15 + day * 4.2 : 0.22;
+    this.hemi.intensity = 0.08 + day * 0.14;
     this.hemi.color.copy(new THREE.Color(0x1a2440).lerp(new THREE.Color(0xbfd4ff), day));
     this.hemi.groundColor.copy(new THREE.Color(0x0e0d0c).lerp(new THREE.Color(0x4a4638), day));
     const fogCol = new THREE.Color(0x0a0f1c).lerp(new THREE.Color(0x9fb3c6), day).lerp(new THREE.Color(0xe0a070), golden * 0.5 * day);
     this.scene.fog.color.copy(fogCol);
-    this.renderer.toneMappingExposure = lerp(0.9, 0.62, day);
+    this.renderer.toneMappingExposure = lerp(1.0, 0.62, day);
     this.stars.material.opacity = G.night * 0.9; this.stars.position.copy(this.camera.position);
     this.moon.position.copy(this.camera.position).addScaledVector(this.sunDir.clone().negate(), 3800); this.moon.material.opacity = G.night;
     this.clouds.material.opacity = 0.25 + day * 0.55; this.clouds.material.color.copy(new THREE.Color(0x202530).lerp(new THREE.Color(0xffffff), day).lerp(new THREE.Color(0xffb080), golden * 0.6));
@@ -204,7 +204,8 @@ class Game {
       if (this.envRT) this.envRT.dispose();
       this.envRT = this.pmrem.fromScene(this.envScene, 0.02);
       this.scene.environment = this.envRT.texture;
-      this.scene.environmentIntensity = 0.12 + day * 0.5;
+      this.scene.environmentIntensity = 0.05 + day * 0.07;
+      for (const gm of G.world?.glassMats || []) { gm.envMap = this.envRT.texture; gm.envMapIntensity = 0.12 + day * 0.55; gm.needsUpdate = gm.userData.envSet !== true; gm.userData.envSet = true; }
     }
   }
 

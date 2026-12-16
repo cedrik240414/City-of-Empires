@@ -10,10 +10,32 @@ const matCache = new Map();
 function mat(key, make) { if (!matCache.has(key)) matCache.set(key, make()); return matCache.get(key); }
 function skinMat(tone) { return mat('skin' + tone, () => new THREE.MeshPhysicalMaterial({ map: TX.skinTexture(tone), roughness: 0.55, sheen: 0.4, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xffccbb) })); }
 function clothMat(color, kind = 'cotton') {
-  return mat('cloth' + color + kind, () => new THREE.MeshStandardMaterial({ map: TX.fabricTexture(color, kind), roughness: kind === 'leather' ? 0.45 : 0.9, metalness: 0 }));
+  return mat('cloth' + color + kind, () => new THREE.MeshStandardMaterial({ map: TX.fabricTexture(color, kind), roughness: kind === 'leather' ? 0.62 : 0.92, metalness: 0 }));
 }
 function plainMat(color, rough = 0.6, metal = 0) { return mat('plain' + color + rough + metal, () => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal })); }
 function camoMat() { return mat('camo', () => new THREE.MeshStandardMaterial({ map: TX.camoTexture().map, roughness: 0.85 })); }
+
+// Offene Jacke mit Hemd im V-Ausschnitt (UV-Raum des Torsos: u=0.5 vorne, v=Höhe)
+function jacketTorsoMat(jacket, shirt) {
+  return mat('jt' + jacket + shirt, () => {
+    const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+    const jt = TX.fabricTexture(jacket, 'leather').image, st = TX.fabricTexture(shirt).image;
+    x.fillStyle = x.createPattern(jt, 'repeat'); x.fillRect(0, 0, S, S);
+    const V = (w0, apex) => { x.beginPath(); x.moveTo(S * (0.5 - w0), 0); x.lineTo(S * 0.5, S * (1 - apex)); x.lineTo(S * (0.5 + w0), 0); x.closePath(); };
+    // Revers-Schatten / Kante
+    x.fillStyle = 'rgba(0,0,0,0.45)'; V(0.082, 0.36); x.fill();
+    x.fillStyle = x.createPattern(st, 'repeat'); V(0.07, 0.4); x.fill();
+    // Knopfleiste + Falten des Hemds
+    x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(S * 0.5 - 1, 0, 2, S * 0.58);
+    for (let i = 0; i < 4; i++) { x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.arc(S * 0.5 + 4, S * (0.1 + i * 0.12), 2.5, 0, 7); x.fill(); }
+    // Jackennaht, Saum, Reißverschluss-Kante
+    x.strokeStyle = 'rgba(255,255,255,0.08)'; x.lineWidth = 2; x.beginPath(); x.moveTo(S * 0.5 + 0.07 * S, 0); x.lineTo(S * 0.5 + 6, S * 0.6); x.lineTo(S * 0.5 + 6, S); x.stroke();
+    x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(0, S * 0.94, S, S * 0.06);
+    x.fillStyle = 'rgba(0,0,0,0.18)'; for (const u of [0.25, 0.75]) x.fillRect(S * u - 1, 0, 2, S);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.62 });
+  });
+}
 
 // Geometrie-Cache
 const geoCache = new Map();
@@ -56,9 +78,10 @@ function torsoGeo(kind) {
   return geo('torso' + kind, () => {
     const female = kind === 'f';
     const prof = female
-      ? [[0, 0], [0.145, 0.0], [0.13, 0.1], [0.118, 0.2], [0.135, 0.3], [0.158, 0.38], [0.162, 0.44], [0.15, 0.5], [0.1, 0.55], [0.055, 0.57], [0, 0.575]]
-      : [[0, 0], [0.15, 0.0], [0.145, 0.1], [0.145, 0.2], [0.158, 0.3], [0.178, 0.4], [0.185, 0.46], [0.17, 0.51], [0.11, 0.555], [0.06, 0.57], [0, 0.575]];
-    const g = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 18);
+      ? [[0, 0], [0.148, 0.0], [0.132, 0.1], [0.118, 0.2], [0.135, 0.3], [0.156, 0.38], [0.16, 0.44], [0.148, 0.5], [0.115, 0.54], [0.075, 0.57], [0.058, 0.595], [0, 0.6]]
+      : [[0, 0], [0.15, 0.0], [0.146, 0.08], [0.143, 0.17], [0.152, 0.26], [0.17, 0.35], [0.182, 0.42], [0.186, 0.47], [0.172, 0.515], [0.135, 0.55], [0.09, 0.575], [0.066, 0.6], [0, 0.605]];
+    const curve = new THREE.SplineCurve(prof.map(([x, y]) => new THREE.Vector2(x, y)));
+    const g = new THREE.LatheGeometry(curve.getPoints(40), 40);
     // abflachen (Tiefe) und Brust/Rücken formen
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -67,10 +90,41 @@ function torsoGeo(kind) {
       if (z > 0 && y > 0.3 && y < 0.5) z *= female ? 1.25 : 1.08; // Brust
       if (z < 0 && y < 0.12) z *= 1.15; // Gesäß
       x *= 1.08;
+      // Schulterblätter / Wirbelsäulenrinne
+      if (z < 0 && y > 0.3 && y < 0.5) z *= 1.04 - 0.06 * Math.exp(-(x * x) / 0.0008);
+      // Nacken-Trapez flacher
+      if (y > 0.54) z *= 0.85;
       p.setXYZ(i, x, y, z);
     }
+    const uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); let u = Math.atan2(x, z) / (Math.PI * 2) + 0.5; uv.setXY(i, u, p.getY(i) / 0.61); }
     g.computeVertexNormals();
     return g;
+  });
+}
+// Torso in Jacke + sichtbaren Hemd-V-Ausschnitt aufteilen (offene Jacke)
+function torsoSplit(kind) {
+  return geo('torsoSplit' + kind, () => {
+    const g = torsoGeo(kind).toNonIndexed();
+    const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
+    const a = { pos: [], nor: [], uv: [] }, b = { pos: [], nor: [], uv: [] };
+    for (let t = 0; t < pos.count; t += 3) {
+      let cx = 0, cy = 0, cz = 0;
+      for (let k = 0; k < 3; k++) { cx += pos.getX(t + k); cy += pos.getY(t + k); cz += pos.getZ(t + k); }
+      cx /= 3; cy /= 3; cz /= 3;
+      const inV = cz > 0 && cy > 0.2 && Math.abs(cx) < (cy - 0.2) * 0.2;
+      const o = inV ? b : a;
+      for (let k = 0; k < 3; k++) { o.pos.push(pos.getX(t + k), pos.getY(t + k), pos.getZ(t + k)); o.nor.push(nor.getX(t + k), nor.getY(t + k), nor.getZ(t + k)); o.uv.push(uv.getX(t + k), uv.getY(t + k)); }
+    }
+    const mk = (o) => { const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(o.nor, 3)); r.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2)); return r; };
+    return [mk(a), mk(b)];
+  });
+}
+// Revers der offenen Jacke
+function lapelGeo(side) {
+  return geo('lapel' + side, () => {
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(side * 0.028, 0.03); sh.lineTo(side * 0.07, 0.3); sh.lineTo(side * 0.045, 0.32); sh.lineTo(0, 0.02);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: false }); return g;
   });
 }
 function pelvisGeo() {
@@ -82,7 +136,7 @@ function headGeo() {
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      y *= 1.18; x *= 0.86;
+      y *= 1.16; x *= 0.9; z *= 1.04;
       // Kinn / Kiefer schmaler
       if (y < 0) { const t = -y / 0.118; x *= 1 - t * 0.28; z *= 1 - t * 0.12; if (z > 0) z += t * 0.012; }
       // Hinterkopf
@@ -95,13 +149,19 @@ function headGeo() {
     return g;
   });
 }
-function handGeo() {
-  return geo('hand', () => {
-    const palm = new THREE.BoxGeometry(0.075, 0.085, 0.03, 2, 2, 1); palm.translate(0, -0.045, 0);
-    const fingers = new THREE.BoxGeometry(0.072, 0.075, 0.024); fingers.translate(0, -0.12, 0.006);
-    const thumb = new THREE.BoxGeometry(0.022, 0.06, 0.022); thumb.rotateZ(0.5); thumb.translate(0.045, -0.05, 0.015);
-    const g = mergeSimple([palm, fingers, thumb]);
-    return g;
+function handGeo(side = 1) {
+  return geo('hand' + side, () => {
+    const parts = [];
+    const palm = new THREE.CapsuleGeometry(0.016, 0.06, 4, 8); palm.scale(1, 1, 2.3); palm.translate(0, -0.05, 0); parts.push(palm);
+    const fl = [0.064, 0.072, 0.068, 0.056], fz = [0.026, 0.0085, -0.0085, -0.025];
+    for (let i = 0; i < 4; i++) {
+      const f = new THREE.CapsuleGeometry(0.0095, fl[i] - 0.019, 3, 6);
+      f.translate(0, -fl[i] / 2, 0); f.rotateZ(side * 0.55); // leichte Krümmung zur Handfläche
+      f.translate(0, -0.1, fz[i]); parts.push(f);
+    }
+    const th = new THREE.CapsuleGeometry(0.0105, 0.04, 3, 6); th.translate(0, -0.025, 0); th.rotateX(-0.55); th.rotateZ(side * 0.25);
+    th.translate(-side * 0.006, -0.03, 0.03); parts.push(th);
+    return mergeSimple(parts);
   });
 }
 function shoeGeo() {
@@ -179,11 +239,11 @@ export class Character {
     // Gürtel
     add(this.hips, geo('belt', () => { const g = new THREE.TorusGeometry(0.15, 0.015, 6, 20); g.rotateX(Math.PI / 2); g.scale(1.06, 1, 0.68); return g; }), plainMat('#1a1410', 0.4, 0.2), 0, 0.075, 0);
     this.spine = grp(this.hips, 0, 0.06, 0);
-    const torso = add(this.spine, torsoGeo(o.female ? 'f' : 'm'), top, 0, 0, 0);
-    if (o.jacket) { // offenes Hemd unter Jacke sichtbar
-      add(this.spine, geo('shirtfront', () => { const g = new THREE.PlaneGeometry(0.1, 0.4); return g; }), shirt, 0, 0.3, 0.102 * (o.female ? 1.05 : 1));
-      add(this.spine, geo('collar', () => { const g = new THREE.TorusGeometry(0.07, 0.022, 6, 14, Math.PI * 1.4); g.rotateX(Math.PI / 2); g.rotateY(-Math.PI * 0.2 + Math.PI); return g; }), top, 0, 0.545, 0);
+    const tk = o.female ? 'f' : 'm';
+    if (o.jacket) { // offene Jacke: Hemd im V-Ausschnitt, Revers
+      add(this.spine, torsoGeo(tk), jacketTorsoMat(o.jacket, o.shirt === 'camo' ? '#4a4a32' : o.shirt));
     }
+    if (!o.jacket) add(this.spine, torsoGeo(tk), top);
     if (o.vest) {
       add(this.spine, geo('vest', () => { const g = new THREE.CylinderGeometry(0.19, 0.17, 0.36, 14); g.scale(1.1, 1, 0.75); return g; }), plainMat(o.vest, 0.8), 0, 0.32, 0.005);
       if (o.role === 'police') add(this.spine, geo('badge', () => new THREE.CircleGeometry(0.02, 6)), plainMat('#d8b440', 0.3, 0.9), 0.07, 0.43, 0.15);
@@ -192,8 +252,8 @@ export class Character {
     }
     if (o.backpack) add(this.spine, geo('pack', () => { const g = new THREE.BoxGeometry(0.28, 0.36, 0.14); return g; }), plainMat('#4a4a32', 0.9), 0, 0.32, -0.16);
     this.neck = grp(this.spine, 0, 0.56, 0);
-    add(this.neck, geo('neck', () => { const g = new THREE.CylinderGeometry(0.048, 0.055, 0.1, 10); g.translate(0, 0.04, 0); return g; }), skin);
-    this.head = grp(this.neck, 0, 0.1, 0.01);
+    add(this.neck, geo('neck', () => { const g = new THREE.CylinderGeometry(0.052, 0.062, 0.1, 14); g.scale(1, 1, 1.08); g.translate(0, 0.02, 0.004); return g; }), skin);
+    this.head = grp(this.neck, 0, 0.075, 0.012);
     const headMesh = add(this.head, headGeo(), skin, 0, 0.08, 0);
     this.buildFace(skin, hairM);
     // Schultern & Arme
@@ -209,7 +269,7 @@ export class Character {
       const elbow = grp(sh, 0, -upperLen, 0);
       add(elbow, limbGeo(foreLen, 0.045, 0.031), sleeveLong ? top : skin);
       const hand = grp(elbow, 0, -foreLen, 0);
-      add(hand, handGeo(), o.role === 'soldier' ? plainMat('#2a2a22', 0.8) : skin, 0, 0, 0);
+      add(hand, handGeo(side), o.role === 'soldier' ? plainMat('#2a2a22', 0.8) : skin, 0, 0, 0);
       this.arms.push({ side, sh, elbow, hand, L1: upperLen, L2: foreLen + 0.055 });
     }
     // Beine

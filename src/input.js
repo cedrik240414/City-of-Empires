@@ -21,8 +21,11 @@ export class Input {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === el; this.onLockChange?.(this.locked); });
   }
-  lock() { try { const p = this.el.requestPointerLock({ unadjustedMovement: false }); if (p && p.catch) p.catch(() => this.el.requestPointerLock()); } catch (e) { this.el.requestPointerLock(); } }
-  unlock() { document.exitPointerLock(); }
+  lock() {
+    if (this.touchMode || !this.el.requestPointerLock) return;
+    try { const p = this.el.requestPointerLock({ unadjustedMovement: false }); if (p && p.catch) p.catch(() => { try { this.el.requestPointerLock(); } catch (e2) { } }); } catch (e) { try { this.el.requestPointerLock(); } catch (e2) { } }
+  }
+  unlock() { if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock(); }
   down(code) { return this.keys.has(code); }
   hit(code) { return this.pressed.has(code); }
   endFrame() { this.pressed.clear(); this.mouse.dx = 0; this.mouse.dy = 0; this.mouse.wheel = 0; this.mouse.leftPressed = false; }

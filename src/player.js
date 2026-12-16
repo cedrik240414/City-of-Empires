@@ -81,6 +81,8 @@ export class Player {
     // Bewegung
     let ix = 0, iz = 0;
     if (I.down('KeyW')) iz += 1; if (I.down('KeyS')) iz -= 1; if (I.down('KeyA')) ix += 1; if (I.down('KeyD')) ix -= 1;
+    const stick = I.stick && (Math.abs(I.stick.x) > 0.15 || Math.abs(I.stick.y) > 0.15) ? I.stick : null;
+    if (stick) { ix = -stick.x; iz = stick.y; }
     const moving = ix || iz;
     const sprint = I.down('ShiftLeft') && !c.aim;
     const walk = I.down('AltLeft') || I.down('ControlLeft');
@@ -294,6 +296,7 @@ export class Player {
     if (v.destroyed) { this.exitVehicle(); return; }
     let thr = 0; if (I.down('KeyW')) thr += 1; if (I.down('KeyS')) thr -= 1;
     let st = 0; if (I.down('KeyA')) st += 1; if (I.down('KeyD')) st -= 1;
+    if (I.stick && (Math.abs(I.stick.x) > 0.12 || Math.abs(I.stick.y) > 0.12)) { thr = Math.abs(I.stick.y) > 0.2 ? Math.sign(I.stick.y) * Math.min(1, Math.abs(I.stick.y) * 1.4) : 0; st = -I.stick.x; }
     G.aimDir = this.aimDirection();
     if (v.kind === 'heli') {
       v.throttle = thr; v.steerInput = st; v.liftInput = (I.down('Space') ? 1 : 0) - (I.down('ControlLeft') || I.down('KeyC') ? 1 : 0);

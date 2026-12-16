@@ -29,6 +29,8 @@ node build.mjs --serve  # baut und startet einen Server auf http://localhost:808
 | R | Nachladen | V | Kameraabstand |
 | 1–8 / Mausrad | Waffe wählen | Q | Vorherige Waffe |
 
+Auf Tablets und Handys erscheint automatisch eine Touch-Steuerung: links ziehen = Laufen/Fahren (ganz außen = Sprinten), rechts wischen = Umsehen, Tasten rechts für Feuer, Zielen, Springen, Ein-/Aussteigen, Nachladen, Waffe, Karte.
+
 ## Technik
 
 - Prozedurale Stadt, Texturen, Figuren, Fahrzeuge, Waffen und Sounds – keine externen Assets

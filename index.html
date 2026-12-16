@@ -2,13 +2,13 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>City of Empires</title>
 <meta name="claude:search" content="Ein 3D-Open-World-Actionspiel im Browser: Man erkundet eine große Stadt mit Hochhäusern, Strand und Militärbasis zu Fuß oder mit Autos, Panzer und Hubschrauber. Mit Tag-Nacht-Zyklus, Verkehr, Fußgängern, Polizeiverfolgungen, Waffen und Missionen. Ein Open-World-Spiel im Stil eines Großstadt-Actiongames, frei erfunden.">
 <style>
   :root { --hud-font: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: var(--hud-font); color: #fff; user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; -webkit-touch-callout: none; background: #000; font-family: var(--hud-font); color: #fff; user-select: none; }
   #app canvas { display: block; }
   .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; z-index: 20; }
   #loading { display: flex; background: radial-gradient(ellipse at center, #1a2230 0%, #05070a 70%); }
@@ -105,6 +105,7 @@
 <div id="start" class="overlay">
   <h1>CITY OF EMPIRES</h1><div class="sub">Port Imperia</div>
   <button id="play" class="btn">SPIELEN</button>
+  <p id="touchnote" style="display:none;opacity:.85;font-size:14px;max-width:520px;text-align:center">Touch-Steuerung: Links ziehen = Laufen/Fahren (ganz nach außen = Sprinten) · Rechts wischen = Umsehen · Tasten rechts für Feuer, Zielen, Springen, Ein-/Aussteigen</p>
   <div class="controls">
     <div><h3>Zu Fuß</h3>
       <div><b>W A S D</b> Laufen</div><div><b>Shift</b> Sprinten</div><div><b>Alt / Strg</b> Gehen</div><div><b>Leertaste</b> Springen</div><div><b>C</b> Ducken</div><div><b>F</b> Ein-/Aussteigen</div></div>

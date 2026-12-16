@@ -20,6 +20,7 @@ import { Police } from './police.js';
 import { Pickups } from './pickups.js';
 import { Missions } from './missions.js';
 import { HUD } from './hud.js';
+import { TouchControls, isTouchDevice } from './touch.js';
 import { Combat } from './combat.js';
 import { Vehicle, Tank, Heli, buildJet, vehicleMaterials } from './vehicles.js';
 import { setMaxAnisotropy } from './textures.js';
@@ -41,7 +42,7 @@ function saveSettings(s) { try { localStorage.setItem('coe_settings', JSON.strin
 
 class Game {
   constructor() {
-    this.settings = Object.assign({ quality: 'high', volume: 0.8, sens: 1, invertY: false, timeScale: 1 }, loadSettings());
+    this.settings = Object.assign({ quality: isTouchDevice() ? 'medium' : 'high', volume: 0.8, sens: 1, invertY: false, timeScale: 1 }, loadSettings());
     G.quality = this.settings.quality; const Q = QUALITY[G.quality];
     // Renderer
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: !Q.smaa, powerPreference: 'high-performance', stencil: false });
@@ -265,9 +266,19 @@ class Game {
   }
 
   bindUI() {
-    const lock = () => { G.audio.init(); G.input.lock(); };
-    $('play').onclick = () => { $('start').style.display = 'none'; lock(); };
-    $('resume').onclick = () => { $('pause').style.display = 'none'; lock(); };
+    if (isTouchDevice()) {
+      // Tablet / Handy: kein Pointer-Lock, stattdessen Touch-Steuerung
+      const tc = this.touch = new TouchControls(G.input);
+      const go = () => { G.audio.init(); G.paused = false; $('pause').style.display = 'none'; G.hud.updateOverlayVisibility(true); tc.show(true); };
+      tc.onPause = () => { G.paused = true; tc.show(false); $('pause').style.display = 'flex'; this.syncSettingsUI(); };
+      $('play').onclick = () => { $('start').style.display = 'none'; go(); };
+      $('resume').onclick = go;
+      document.body.classList.add('touchmode'); $('touchnote').style.display = 'block';
+    } else {
+      const lock = () => { G.audio.init(); G.input.lock(); };
+      $('play').onclick = () => { $('start').style.display = 'none'; lock(); };
+      $('resume').onclick = () => { $('pause').style.display = 'none'; lock(); };
+    }
     G.input.onLockChange = (locked) => {
       if (locked) { G.paused = false; $('pause').style.display = 'none'; G.hud.updateOverlayVisibility(true); }
       else if (!G.shopping && $('start').style.display === 'none') { G.paused = true; $('pause').style.display = 'flex'; this.syncSettingsUI(); }
@@ -287,6 +298,7 @@ class Game {
   frame() {
     this.clock.update(); let dt = Math.min(0.05, this.clock.getDelta());
     const I = G.input;
+    if (this.touch) this.touch.root.style.visibility = G.shopping ? 'hidden' : 'visible';
     if (!G.paused && !G.shopping) {
       G.elapsed += dt;
       G.time = (G.time + dt * this.settings.timeScale) % 1440;

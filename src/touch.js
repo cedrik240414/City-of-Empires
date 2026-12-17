@@ -47,6 +47,7 @@ export class TouchControls {
     B('HUPE', { right: '84px', top: '200px' }, 'sm', ...key('KeyH'));
     B('SIRENE', { right: '144px', top: '200px' }, 'sm', ...key('KeyN'));
     B('II', { left: '20px', top: '20px' }, 'sm', () => this.onPause && this.onPause());
+    B('MENÜ', { left: '80px', top: '20px' }, 'sm', () => this.onMenu && this.onMenu());
   }
   show(v) { this.root.style.display = v ? 'block' : 'none'; if (!v) this.release(); }
   release() { const I = this.I; I.keys.clear(); I.mouse.left = false; I.stick.x = I.stick.y = 0; }

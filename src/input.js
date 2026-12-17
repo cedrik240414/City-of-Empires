@@ -5,6 +5,7 @@ export class Input {
     this.locked = false; this.sens = 1; this.invertY = false;
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
       this.keys.add(e.code); this.pressed.add(e.code);
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
     });

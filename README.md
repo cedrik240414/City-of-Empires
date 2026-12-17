@@ -31,6 +31,12 @@ node build.mjs --serve  # baut und startet einen Server auf http://localhost:808
 
 Auf Tablets und Handys erscheint automatisch eine Touch-Steuerung: links ziehen = Laufen/Fahren (ganz außen = Sprinten), rechts wischen = Umsehen, Tasten rechts für Feuer, Zielen, Springen, Ein-/Aussteigen, Nachladen, Waffe, Karte.
 
+## Konto und Spieler-Menü
+
+Beim Start meldet man sich mit Name und Passwort an (oder legt ein neues Konto an). Konten werden nur lokal im Browser
+gespeichert (Passwort als SHA-256-Prüfsumme), zusammen mit dem Geld. Im Spieler-Menü (Taste **K** bzw. Touch-Taste **MENÜ**)
+kann man einen Sportwagen spawnen, Unsterblichkeit ein-/ausschalten und Geld bekommen.
+
 ## Technik
 
 - Prozedurale Stadt, Texturen, Figuren, Fahrzeuge, Waffen und Sounds – keine externen Assets

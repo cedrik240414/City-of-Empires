@@ -21,6 +21,7 @@ import { Pickups } from './pickups.js';
 import { Missions } from './missions.js';
 import { HUD } from './hud.js';
 import { TouchControls, isTouchDevice } from './touch.js';
+import { Accounts, CheatMenu } from './account.js';
 import { Combat } from './combat.js';
 import { Vehicle, Tank, Heli, buildJet, vehicleMaterials } from './vehicles.js';
 import { setMaxAnisotropy } from './textures.js';
@@ -275,11 +276,14 @@ class Game {
   }
 
   bindUI() {
+    this.accounts = new Accounts();
+    this.cheats = new CheatMenu(this);
     if (isTouchDevice()) {
       // Tablet / Handy: kein Pointer-Lock, stattdessen Touch-Steuerung
       const tc = this.touch = new TouchControls(G.input);
       const go = () => { G.audio.init(); G.paused = false; $('pause').style.display = 'none'; G.hud.updateOverlayVisibility(true); tc.show(true); };
-      tc.onPause = () => { G.paused = true; tc.show(false); $('pause').style.display = 'flex'; this.syncSettingsUI(); };
+      tc.onMenu = () => this.cheats.open();
+      tc.onPause = () => { this.accounts.save(); G.paused = true; tc.show(false); $('pause').style.display = 'flex'; this.syncSettingsUI(); };
       $('play').onclick = () => { $('start').style.display = 'none'; go(); };
       $('resume').onclick = go;
       document.body.classList.add('touchmode'); $('touchnote').style.display = 'block';
@@ -290,7 +294,7 @@ class Game {
     }
     G.input.onLockChange = (locked) => {
       if (locked) { G.paused = false; $('pause').style.display = 'none'; G.hud.updateOverlayVisibility(true); }
-      else if (!G.shopping && $('start').style.display === 'none') { G.paused = true; $('pause').style.display = 'flex'; this.syncSettingsUI(); }
+      else if (!G.shopping && $('start').style.display === 'none') { this.accounts?.save(); G.paused = true; $('pause').style.display = 'flex'; this.syncSettingsUI(); }
     };
     $('shopclose').onclick = () => G.hud.closeShop();
     // Einstellungen
@@ -313,6 +317,8 @@ class Game {
       G.elapsed += dt;
       G.time = (G.time + dt * this.settings.timeScale) % 1440;
       if (I.hit('KeyM')) G.hud.toggleBigMap();
+      if (I.hit('KeyK')) this.cheats.open();
+      this.cheats.update();
       G.player.update(dt);
       G.npcs.update(dt);
       G.traffic.update(dt);

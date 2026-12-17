@@ -11,6 +11,23 @@
   html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; -webkit-touch-callout: none; background: #000; font-family: var(--hud-font); color: #fff; user-select: none; }
   #app { position: fixed; inset: 0; }
   body.touchmode .controls { display: none; }
+  #loginbox form { display: flex; flex-direction: column; gap: 10px; width: min(360px, 88vw); margin-top: 26px; background: rgba(10,12,16,.72); padding: 20px 22px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); }
+  #loginbox h3 { margin: 0 0 4px; letter-spacing: .12em; font-size: 15px; color: #ffb340; }
+  #loginbox label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; opacity: .9; }
+  #loginbox input { font-size: 16px; padding: 11px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.45); color: #fff; user-select: text; -webkit-user-select: text; }
+  #loginbox input:focus { outline: 2px solid #ffb340; }
+  .lbtns { display: flex; gap: 10px; } .lbtns .btn { flex: 1; margin-top: 6px; padding: 12px 8px; }
+  .btn.alt { background: rgba(255,255,255,.12); color: #fff; box-shadow: none; border: 1px solid rgba(255,255,255,.3); }
+  .btn.alt.on { background: #2f9e44; border-color: #6fe08a; }
+  #loginmsg { min-height: 1.2em; margin: 2px 0 0; font-size: 14px; }
+  .lnote { font-size: 12px; opacity: .6; margin: 4px 0 0; line-height: 1.4; }
+  #playbox { display: none; flex-direction: column; align-items: center; }
+  #playbox .who { margin-top: 22px; font-size: 15px; opacity: .85; } #playbox .who b { color: #ffb340; }
+  .cheatpanel { display: flex; flex-direction: column; align-items: stretch; gap: 10px; min-width: min(320px, 86vw); }
+  .cheatpanel .btn { margin-top: 0; padding: 14px 20px; font-size: 16px; }
+  #godtag { display: none; position: absolute; top: 18px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 4px; background: rgba(255,200,40,.85); color: #111; font-weight: 800; font-size: 12px; letter-spacing: .12em; }
+  body.touchmode #godtag { top: 22px; }
+
   #app canvas { display: block; width: 100% !important; height: 100% !important; }
   .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; z-index: 20; }
   #loading { display: flex; background: radial-gradient(ellipse at center, #1a2230 0%, #05070a 70%); }
@@ -106,7 +123,20 @@
 
 <div id="start" class="overlay">
   <h1>CITY OF EMPIRES</h1><div class="sub">Port Imperia</div>
-  <button id="play" class="btn">SPIELEN</button>
+  <div id="loginbox">
+    <form id="loginform" autocomplete="on">
+      <h3>Anmelden</h3>
+      <label>Name<input id="lname" name="username" autocomplete="username" maxlength="20" required></label>
+      <label>Passwort<input id="lpw" name="password" type="password" autocomplete="current-password" maxlength="40" required></label>
+      <div class="lbtns"><button type="submit" class="btn small">Anmelden</button><button type="button" id="lregister" class="btn small alt">Neues Konto</button></div>
+      <p id="loginmsg"></p>
+      <p class="lnote">Dein Spielkonto (Name, Passwort-Prüfsumme, Geld) wird nur auf diesem Gerät gespeichert. Nimm kein Passwort, das du woanders benutzt.</p>
+    </form>
+  </div>
+  <div id="playbox">
+    <div class="who">Angemeldet als <b id="whoami"></b></div>
+    <button id="play" class="btn">SPIELEN</button>
+  </div>
   <p id="touchnote" style="display:none;opacity:.85;font-size:14px;max-width:520px;text-align:center">Touch-Steuerung: Links ziehen = Laufen/Fahren (ganz nach außen = Sprinten) · Rechts wischen = Umsehen · Tasten rechts für Feuer, Zielen, Springen, Ein-/Aussteigen</p>
   <div class="controls">
     <div><h3>Zu Fuß</h3>
@@ -129,7 +159,19 @@
     <div class="row">Maus Y invertieren <input type="checkbox" id="inv"></div>
     <div class="row">Tageslänge <select id="ts"><option value="0.5">48 Minuten</option><option value="1">24 Minuten</option><option value="2">12 Minuten</option><option value="6">4 Minuten</option><option value="0">Zeit anhalten</option></select></div>
     <div class="row"><span>Uhrzeit +3 Std.</span><button class="btn small" id="settime">Vorspulen</button></div>
+    <div class="row"><span id="pausewho"></span><button class="btn small" id="logout">Abmelden</button></div>
     <div style="text-align:center;margin-top:16px"><button id="resume" class="btn">WEITER</button></div>
+  </div>
+</div>
+
+<div id="cheats" class="overlay">
+  <div class="panel cheatpanel">
+    <h2>SPIELER-MENÜ</h2>
+    <button class="btn small" id="cspawn">Sportwagen spawnen</button>
+    <button class="btn small alt" id="cgod">Unsterblich: AUS</button>
+    <button class="btn small alt" id="cmoney">+ $10.000</button>
+    <button class="btn small" id="cclose" style="margin-top:22px">Schließen</button>
+    <p class="lnote">Am Computer öffnest du dieses Menü mit der Taste K.</p>
   </div>
 </div>
 
@@ -147,6 +189,7 @@
   <div id="vignette"></div>
   <div id="scope"></div>
   <div id="crosshair"><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="godtag">UNSTERBLICH</div>
   <div id="topright">
     <div id="clock">09:00</div>
     <div id="money">$0</div>

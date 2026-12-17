@@ -186,10 +186,19 @@ class Game {
     });
     comp.addPass(this.grade);
     if (Q.smaa) comp.addPass(new SMAAPass(window.innerWidth * r.getPixelRatio(), window.innerHeight * r.getPixelRatio()));
-    window.addEventListener('resize', () => {
-      this.camera.aspect = window.innerWidth / window.innerHeight; this.camera.updateProjectionMatrix();
-      r.setSize(window.innerWidth, window.innerHeight); comp.setSize(window.innerWidth, window.innerHeight);
-    });
+    // Größe an das tatsächliche Fenster anpassen (auch wenn kein resize-Event kommt, z. B. iPad/eingebettet)
+    this.fitSize = () => {
+      const de = document.documentElement;
+      const w = Math.max(1, Math.round(de.clientWidth || window.innerWidth)), h = Math.max(1, Math.round(de.clientHeight || window.innerHeight));
+      if (w === this._w && h === this._h) return;
+      this._w = w; this._h = h;
+      this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+      r.setSize(w, h); comp.setSize(w, h);
+    };
+    window.addEventListener('resize', this.fitSize);
+    window.visualViewport?.addEventListener('resize', this.fitSize);
+    if (window.ResizeObserver) new ResizeObserver(this.fitSize).observe(document.documentElement);
+    this.fitSize();
   }
 
   updateSky(force) {
@@ -298,6 +307,7 @@ class Game {
   frame() {
     this.clock.update(); let dt = Math.min(0.05, this.clock.getDelta());
     const I = G.input;
+    this.fitSize?.();
     if (this.touch) this.touch.root.style.visibility = G.shopping ? 'hidden' : 'visible';
     if (!G.paused && !G.shopping) {
       G.elapsed += dt;
